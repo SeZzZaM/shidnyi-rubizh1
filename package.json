@@ -1,0 +1,16 @@
+{
+  "name": "shidnyi-rubizh-strategy",
+  "version": "1.0.0",
+  "description": "Eastern Front HoI4-style Grand Strategy (401 sectors, offline WebView/Capacitor APK)",
+  "scripts": {
+    "sync": "npx cap sync android",
+    "build:apk": "npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.0",
+    "@capacitor/android": "^6.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.0"
+  }
+}

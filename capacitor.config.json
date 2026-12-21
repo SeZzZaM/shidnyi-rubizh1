@@ -1,0 +1,9 @@
+{
+  "appId": "com.shidnyirubizh.strategy",
+  "appName": "Східний рубіж",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#070c14",
+    "allowMixedContent": false
+  }
+}
