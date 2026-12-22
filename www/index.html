@@ -2212,12 +2212,16 @@ function worldToScreen(wx, wy) {
 }
 
 function hitTestProv(wx, wy) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  let found = -1;
   for (let i=0; i<PROVS.length; i++) {
     const p = PROVS[i];
-    if (Math.abs(wx - p.cx) > 120 || Math.abs(wy - p.cy) > 120) continue;
-    if (ctx.isPointInPath(PROV_PATHS[i], wx, wy)) return i;
+    if (Math.abs(wx - p.cx) > 160 || Math.abs(wy - p.cy) > 160) continue;
+    if (ctx.isPointInPath(PROV_PATHS[i], wx, wy)) { found = i; break; }
   }
-  return -1;
+  ctx.restore();
+  return found;
 }
 
 function renderMap() {
@@ -2234,6 +2238,8 @@ function renderMap() {
   ctx.translate(cw/2, ch/2);
   ctx.scale(cam.z, cam.z);
   ctx.translate(-cam.x, -cam.y);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
 
   // Subtle lat/lon tactical grid
   ctx.strokeStyle = 'rgba(56,189,248,0.06)';
@@ -2509,6 +2515,7 @@ function renderUnitCounters(cw, ch) {
   // Group units by province
   const byProv = {};
   for (const u of G.units) {
+    if (u.prov === undefined || u.prov < 0 || !PROVS[u.prov]) continue;
     if (!byProv[u.prov]) byProv[u.prov] = {};
     if (!byProv[u.prov][u.owner]) byProv[u.prov][u.owner] = [];
     byProv[u.prov][u.owner].push(u);
@@ -2670,7 +2677,18 @@ function initInput() {
 }
 
 function handleMapTap(wx, wy) {
-  const idx = hitTestProv(wx, wy);
+  let idx = hitTestProv(wx, wy);
+  if (idx < 0 || (ui.selectedUnits.length === 0 && G.units.every(u => u.prov !== idx || u.owner !== G.player))) {
+    const bw = 26 / cam.z, bh = 16 / cam.z;
+    const hitUnit = G.units.find(u => {
+      if (u.owner !== G.player) return false;
+      const p = PROVS[u.prov];
+      if (!p) return false;
+      const ux = p.cx, uy = p.cy - 6 / cam.z;
+      return Math.abs(wx - ux) <= bw * 0.65 && Math.abs(wy - uy) <= bh * 0.75;
+    });
+    if (hitUnit) idx = hitUnit.prov;
+  }
   if (idx < 0) { ui.selectedProv = -1; ui.selectedUnits = []; renderInspector(); return; }
   const p = PROVS[idx], ps = G.provState[idx];
 
@@ -2830,6 +2848,11 @@ function renderActivePanel() {
 
 // ---------- FOCUS TREE PANEL ----------
 function renderFocusPanel(el) {
+  const prevScroll = el.querySelector('.fx-scroll');
+  if (prevScroll) {
+    ui.fxScrollL = prevScroll.scrollLeft;
+    ui.fxScrollT = prevScroll.scrollTop;
+  }
   const c = G.countries[G.player];
   const tree = FOCUSES[G.player] || FOCUSES.GENERIC;
   const colW = 152, rowH = 88;
@@ -2867,7 +2890,7 @@ function renderFocusPanel(el) {
   const effList = pf ? formatFocusEffects(pf.eff) : [];
   const reqNames = pf?.req?.length ? pf.req.map(r=>tree.find(x=>x.id===r)?.n||r).join(pf.reqAny?' АБО ':' + ') : 'Немає';
   const exNames = pf?.ex?.length ? pf.ex.map(e=>tree.find(x=>x.id===e)?.n||e).join(', ') : 'Немає';
-  const previewCard = pf ? `<div class="card" style="margin-bottom:8px;padding:10px;border:1px solid #334155;background:rgba(15,23,42,.85)">
+  const previewCard = pf ? `<div class="card" style="margin-bottom:8px;padding:10px;border:1px solid #334155;background:rgba(15,23,42,.85);min-height:142px;max-height:142px;overflow-y:auto">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <b>${pf.n}</b><span class="tag">${pf.days} дн</span>
     </div>
@@ -2885,6 +2908,11 @@ function renderFocusPanel(el) {
     <div class="fx-scroll"><div class="fx-canvas" style="width:${svgW}px;height:${svgH}px">
       <svg width="${svgW}" height="${svgH}" class="fx-svg">${lines}</svg>${nodes}
     </div></div>`;
+  const newScroll = el.querySelector('.fx-scroll');
+  if (newScroll && (ui.fxScrollL || ui.fxScrollT)) {
+    newScroll.scrollLeft = ui.fxScrollL || 0;
+    newScroll.scrollTop = ui.fxScrollT || 0;
+  }
 }
 function previewFocus(fid) {
   ui.previewFocus = fid;
